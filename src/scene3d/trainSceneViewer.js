@@ -358,23 +358,26 @@ export class TrainSceneViewer {
       this.lookPitch = -0.01;
       this.#emitLookState();
     } else {
-      this.camera.fov = 48;
+      const aspect = this.camera.aspect || 1.6;
+      const isPortrait = aspect < 0.85;
+      this.camera.fov = isPortrait ? 60 : 48;
       this.camera.near = 0.2;
       if (mode === 'chase') {
-        this.camPosGoal = new THREE.Vector3(17, 10.5, frontZ + 22);
+        const pullBack = isPortrait ? 1.38 : 1;
+        this.camPosGoal = new THREE.Vector3(17 * pullBack, 10.5 * (isPortrait ? 1.2 : 1), frontZ + 22 * pullBack);
         this.camLookGoal = new THREE.Vector3(0, 2.5, frontZ - 14);
       } else if (mode === 'bogie') {
         const bf = this.trainObj?.bogieFocusPosition || new THREE.Vector3(0, 1.12, frontZ - 5.5);
         this.camPosGoal = new THREE.Vector3(5.2, bf.y + 0.38, bf.z + 2.8);
         this.camLookGoal = new THREE.Vector3(0.45, bf.y - 0.04, bf.z);
       } else if (mode === 'side') {
-        this.camPosGoal = new THREE.Vector3(34, 5.2, 8);
+        this.camPosGoal = new THREE.Vector3(isPortrait ? 46 : 34, 5.2, 8);
         this.camLookGoal = new THREE.Vector3(0, 2.6, 12);
       } else if (mode === 'aerial') {
         this.camPosGoal = new THREE.Vector3(58, 52, -32);
         this.camLookGoal = new THREE.Vector3(0, 2, 16);
       } else if (mode === 'orbit') {
-        this.camPosGoal = new THREE.Vector3(28, 16, frontZ + 12);
+        this.camPosGoal = new THREE.Vector3(isPortrait ? 38 : 28, 16, frontZ + (isPortrait ? 20 : 12));
         this.camLookGoal = new THREE.Vector3(0, 2.6, 0);
         this.controls.target.copy(this.camLookGoal);
         this.controls.update();

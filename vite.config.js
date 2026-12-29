@@ -28,7 +28,7 @@ export default defineConfig({
     proxy: WEATHER_PROXY,
   },
   build: {
-    target: 'es2022',
+    target: 'es2020',
     chunkSizeWarningLimit: 1200,
     rolldownOptions: {
       output: {

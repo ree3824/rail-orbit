@@ -79,6 +79,7 @@ a:focus-visible {
 .app-shell {
   position: relative;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--bg-canvas);
@@ -1777,23 +1778,35 @@ a:focus-visible {
   .interior-hud-hint {
     display: none;
   }
+
+  .scene-hud-bottom {
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: calc(100vw - 16px);
+  }
+
+  .scene-hud-bottom::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (max-width: 600px) {
   .topbar {
     top: 8px;
-    left: 8px;
-    right: 8px;
-    height: 48px;
+    left: 6px;
+    right: 6px;
+    height: 44px;
+    gap: 4px;
   }
 
   .topbar-group {
-    padding: 4px 6px;
-    gap: 3px;
+    padding: 3px 4px;
+    gap: 2px;
   }
 
   .brand__title {
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
   .topbar-divider,
@@ -1801,19 +1814,31 @@ a:focus-visible {
     display: none;
   }
 
-  .seg-btn {
-    padding: 5px 8px;
+  .segmented__btn {
+    padding: 5px 7px;
     font-size: 11px;
+    gap: 4px;
   }
 
   .icon-btn {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+
+  #unit-toggle-btn {
+    width: auto;
+    padding: 0 6px;
+    font-size: 10px;
   }
 }
 
 @media (max-width: 480px) {
   .brand__text {
+    display: none;
+  }
+
+  #reset-globe-btn {
     display: none;
   }
 }

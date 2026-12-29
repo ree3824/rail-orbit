@@ -237,8 +237,11 @@ export async function fetchLocationWeather(lat, lon) {
         fetchFromWttr(lat, lon),
       ]).catch(() => null);
 
-      // Silent same-origin preview proxy fallback if a mobile WebView firewall blocks direct CORS
-      if (!result && typeof window !== 'undefined') {
+      // Silent same-origin Vite preview proxy fallback (only when running locally, never on static hosts)
+      const isLocalProxyHost =
+        typeof window !== 'undefined' &&
+        /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname || '');
+      if (!result && isLocalProxyHost) {
         result = await resolveFirstValid([
           fetchFromOpenMeteo(lat, lon, '/wx-open-meteo'),
           fetchFromWttr(lat, lon, '/wx-wttr'),
