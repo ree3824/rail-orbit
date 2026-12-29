@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.ree3824.railorbit",
+  "appName": "RailOrbit",
+  "webDir": "dist",
+  "backgroundColor": "#080c12",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#080c12",
+    "webContentsDebuggingEnabled": false
+  }
+}
