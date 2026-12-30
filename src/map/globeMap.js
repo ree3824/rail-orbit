@@ -80,6 +80,7 @@ const BASEMAP_ATTRIB = {
 function createBaseStyle() {
   return {
     version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       'world-fallback': {
         type: 'geojson',
@@ -164,6 +165,37 @@ function createBaseStyle() {
       'trains-gpu': {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
+      },
+      'marine-labels': {
+        type: 'geojson',
+        data: {
+          type: 'FeatureCollection',
+          features: [
+            ['Bay of Bengal', 88.4, 14.6],
+            ['Andaman Sea', 95.8, 10.6],
+            ['Laccadive Sea', 74.2, 8.6],
+            ['South China Sea', 114.2, 13.5],
+            ['East China Sea', 124.8, 29.2],
+            ['Sea of Japan', 135.2, 40.0],
+            ['Yellow Sea', 123.3, 35.4],
+            ['Tasman Sea', 161.2, -37.2],
+            ['Coral Sea', 155.8, -17.8],
+            ['Red Sea', 38.6, 20.6],
+            ['Persian Gulf', 51.6, 26.8],
+            ['Black Sea', 34.4, 43.3],
+            ['Mediterranean Sea', 17.5, 35.6],
+            ['North Sea', 3.4, 56.2],
+            ['Baltic Sea', 19.2, 57.6],
+            ['Gulf of Mexico', -90.2, 25.4],
+            ['Caribbean Sea', -74.5, 15.2],
+            ['Philippine Sea', 133.5, 21.0],
+            ['Bering Sea', -176.0, 58.2],
+          ].map(([name, lon, lat]) => ({
+            type: 'Feature',
+            properties: { name },
+            geometry: { type: 'Point', coordinates: [lon, lat] },
+          })),
+        },
       },
     },
     layers: [
@@ -284,14 +316,32 @@ function createBaseStyle() {
         },
       },
       {
+        id: 'marine-labels-layer',
+        type: 'symbol',
+        source: 'marine-labels',
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Italic'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 1.5, 11, 4, 13.5, 7, 16],
+          'text-letter-spacing': 0.14,
+          'text-allow-overlap': true,
+        },
+        paint: {
+          'text-color': '#5eead4',
+          'text-halo-color': 'rgba(7, 16, 28, 0.85)',
+          'text-halo-width': 1.4,
+          'text-opacity': 0.86,
+        },
+      },
+      {
         id: 'corridors-casing',
         type: 'line',
         source: 'corridors',
         layout: { 'line-join': 'round', 'line-cap': 'round', visibility: 'visible' },
         paint: {
-          'line-color': 'rgba(15, 23, 42, 0.55)',
-          'line-width': 3.6,
-          'line-opacity': 0.65,
+          'line-color': 'rgba(15, 23, 42, 0.35)',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1.5, 1.4, 6, 3.0],
+          'line-opacity': 0.45,
         },
       },
       {
@@ -301,8 +351,8 @@ function createBaseStyle() {
         layout: { 'line-join': 'round', 'line-cap': 'round', visibility: 'visible' },
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#2563eb'],
-          'line-width': 2.1,
-          'line-opacity': 0.92,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1.5, 1.0, 6, 2.1],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 1.5, 0.48, 5, 0.72, 8, 0.9],
         },
       },
       {
@@ -338,16 +388,16 @@ function createBaseStyle() {
         layout: { 'line-join': 'round', 'line-cap': 'round', visibility: 'visible' },
         paint: { 'line-color': '#10b981', 'line-width': 3.8, 'line-opacity': 1 },
       },
-      // GPU-accelerated single-draw-call layer for ALL trains (glowing dot + hit target + heading sprite!)
+      // GPU-accelerated single-draw-call layer for ALL trains (dot + heading sprite + auto-deconflicted labels!)
       {
         id: 'trains-gpu-hit',
         type: 'circle',
         source: 'trains-gpu',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 4.5, 5, 6.5, 10, 9],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 3.8, 5, 5.5, 10, 8.5],
           'circle-color': ['coalesce', ['get', 'color'], '#f59e0b'],
-          'circle-opacity': 0.92,
-          'circle-stroke-width': 1.4,
+          'circle-opacity': 0.9,
+          'circle-stroke-width': 1.1,
           'circle-stroke-color': '#f8fafc',
         },
       },
@@ -361,14 +411,34 @@ function createBaseStyle() {
             'interpolate',
             ['linear'],
             ['zoom'],
-            1.5, ['case', ['==', ['get', 'sourceType'], 'live'], 0.34, 0.44],
-            4.5, ['case', ['==', ['get', 'sourceType'], 'live'], 0.46, 0.6],
-            9, 0.72,
+            1.5, ['case', ['==', ['get', 'sourceType'], 'live'], 0.25, 0.34],
+            4.5, ['case', ['==', ['get', 'sourceType'], 'live'], 0.38, 0.52],
+            9, 0.7,
           ],
           'icon-rotate': ['coalesce', ['get', 'headingDeg'], 0],
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
+        },
+      },
+      {
+        id: 'trains-gpu-labels',
+        type: 'symbol',
+        source: 'trains-gpu',
+        minzoom: 3.4,
+        layout: {
+          'text-field': ['get', 'shortLabel'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 3.5, 9.5, 7, 11.5],
+          'text-offset': [0, 1.35],
+          'text-anchor': 'top',
+          'text-allow-overlap': false,
+          'text-padding': 4,
+        },
+        paint: {
+          'text-color': '#f8fafc',
+          'text-halo-color': 'rgba(8, 12, 18, 0.92)',
+          'text-halo-width': 1.6,
         },
       },
     ],
@@ -708,11 +778,16 @@ export class GlobeMap {
         selectedTrain = train;
         continue;
       }
+      const shortLabel = (train.name || train.number || '')
+        .replace(/\s*\([^)]*\)\s*/g, '')
+        .trim()
+        .slice(0, 22);
       features.push({
         type: 'Feature',
         properties: {
           id: train.id,
           name: train.name,
+          shortLabel,
           number: train.number || '',
           country: train.country || '',
           color: train.accentColor || '#d97706',

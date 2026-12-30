@@ -42,14 +42,15 @@ function init() {
   const showcaseTrains = createShowcaseState();
   updateShowcasePositions(showcaseTrains, Date.now());
   let liveTrains = [];
-  let selectedId = initialHash.train || 'vande-bharat-22436';
+  let selectedId = initialHash.train || null;
   let viewMode = initialHash.view;
   let cameraMode = initialHash.cam;
   let autoFollow = false;
   let weatherReqId = 0;
 
   const getAllTrains = () => [...showcaseTrains, ...liveTrains];
-  const getSelectedTrain = () => getAllTrains().find((t) => t.id === selectedId) || null;
+  const getSelectedTrain = () => (selectedId ? getAllTrains().find((t) => t.id === selectedId) || null : null);
+  const getDefault3dTrain = () => getSelectedTrain() || showcaseTrains.find((t) => t.id === 'vande-bharat-22436') || showcaseTrains[0];
 
   async function syncWeatherForTrain(train, isRetry = false) {
     if (!train || !Number.isFinite(train.lat) || !Number.isFinite(train.lon)) return;
@@ -253,11 +254,13 @@ function init() {
   ui.setCameraMode(cameraMode);
   ui.setTrains(showcaseTrains, 0, showcaseTrains.length, 'Loading live GPS feeds…');
 
-  const initialTrain = getSelectedTrain() || showcaseTrains[0];
-  selectedId = initialTrain.id;
-  ui.selectTrain(initialTrain, Boolean(initialHash.train));
-  syncWeatherForTrain(initialTrain);
-  sceneViewer.setTrain(initialTrain);
+  const initialTrain = getSelectedTrain();
+  const initial3dTrain = getDefault3dTrain();
+  if (initialTrain) {
+    ui.selectTrain(initialTrain, Boolean(initialHash.train));
+    syncWeatherForTrain(initialTrain);
+  }
+  sceneViewer.setTrain(initial3dTrain);
   ui.setCoachOptions(sceneViewer.getCoachOptions(), sceneViewer.coachIndex);
   ui.setStockMeta(sceneViewer.getStockMeta());
   sceneViewer.setActive(viewMode === '3d' || viewMode === 'split');
@@ -271,7 +274,7 @@ function init() {
     globeMap.syncCorridors(getAllTrains());
     globeMap.syncSelectedRoute(getSelectedTrain());
     globeMap.syncTrainMarkers(getAllTrains(), selectedId);
-    if (initialHash.train && viewMode !== '3d') {
+    if (initialHash.train && initialTrain && viewMode !== '3d') {
       globeMap.flyToTrain(initialTrain, { zoom: 9.8, pitch: 58 });
     }
   });
@@ -336,7 +339,7 @@ function init() {
         ui.updateSelectedTelemetry(active);
       }
     }
-  }, 1500);
+  }, 2200);
 
   // Instant keyboard shortcuts for smooth hands-free exploration
   const CAM_KEYS = {

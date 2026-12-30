@@ -69,7 +69,7 @@ export const digitrafficAdapter = {
 
       return features
         .filter((f) => f?.geometry?.coordinates?.length === 2)
-        .slice(0, 45)
+        .slice(0, 250)
         .map((f) => {
           const [lon, lat] = f.geometry.coordinates;
           const p = f.properties || {};
@@ -154,7 +154,7 @@ export const amtrakerAdapter = {
 
       return entries
         .filter((t) => t && Number.isFinite(t.lat) && Number.isFinite(t.lon) && t.trainState === 'Active')
-        .slice(0, 55)
+        .slice(0, 250)
         .map((t) => {
           const speedKmh = Math.max(0, (Number(t.velocity) || 0) * 1.60934);
           const headingDeg = COMPASS_TO_DEG[t.heading] ?? 0;
@@ -276,7 +276,7 @@ export const mbtaAdapter = {
 
       return rows
         .filter((v) => v?.attributes && Number.isFinite(v.attributes.latitude) && Number.isFinite(v.attributes.longitude))
-        .slice(0, 45)
+        .slice(0, 120)
         .map((v) => {
           const a = v.attributes;
           const routeId = v.relationships?.route?.data?.id || 'CR';
@@ -289,6 +289,7 @@ export const mbtaAdapter = {
             operator: 'MBTA Commuter Rail',
             region: 'Americas',
             country: 'United States',
+            category: 'Commuter',
             scope: 'National',
             sourceType: 'live',
             sourceLabel: 'LIVE GPS · MBTA v3',
@@ -337,22 +338,216 @@ export const mbtaAdapter = {
   },
 };
 
-export const LIVE_ADAPTERS = [digitrafficAdapter, amtrakerAdapter, mbtaAdapter];
+/**
+ * Live Adapter 4: Boston MBTA Rapid Transit / Light Rail (Red/Orange/Blue/Green live GPS)
+ */
+export const mbtaSubwayAdapter = {
+  id: 'mbta-subway',
+  name: 'MBTA Subway / Light Rail (v3)',
+  region: 'Americas',
+  country: 'USA (MBTA Metro)',
+  url: 'https://api-v3.mbta.com/vehicles?filter[route_type]=0,1',
+  license: 'MassDOT Open Data',
+  async fetchTrains() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch(this.url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+
+      return rows
+        .filter((v) => v?.attributes && Number.isFinite(v.attributes.latitude) && Number.isFinite(v.attributes.longitude))
+        .slice(0, 80)
+        .map((v) => {
+          const a = v.attributes;
+          const routeId = v.relationships?.route?.data?.id || 'Subway';
+          const col =
+            routeId.includes('Red') ? '#dc2626' :
+            routeId.includes('Orange') ? '#f97316' :
+            routeId.includes('Blue') ? '#2563eb' : '#16a34a';
+          return {
+            id: `mbta-sub-${v.id}`,
+            number: `T-${routeId} ${a.label || v.id}`,
+            name: `Boston ${routeId} #${a.label || v.id}`,
+            operator: 'MBTA Rapid Transit',
+            region: 'Americas',
+            country: 'United States',
+            category: 'Local EMU',
+            scope: 'National',
+            sourceType: 'live',
+            sourceLabel: 'LIVE GPS · MBTA Metro',
+            sourceTimestamp: a.updated_at || new Date().toISOString(),
+            biome: 'european-hsr',
+            modelType: 'highspeed-aerodynamic',
+            accentColor: col,
+            livery: { body: '#f1f5f9', stripe: col, accent: '#facc15', nose: col, roof: '#475569' },
+            lat: a.latitude,
+            lon: a.longitude,
+            headingDeg: Number.isFinite(a.bearing) ? a.bearing : 0,
+            speedKmh: Math.max(0, (Number(a.speed) || 0) * 3.6),
+            maxKmh: 88,
+            elevationM: 12,
+            progress: 0.5,
+            distanceCoveredKm: 0,
+            totalDistanceKm: 0,
+            gradePct: 0,
+            cars: 6,
+            electrified: true,
+            gauge: '1,435 mm (Standard)',
+            traction: '600 V DC Third Rail / Overhead',
+            rollingStock: `${routeId} EMU`,
+            manufacturer: 'CRRC / CAF / Kawasaki',
+            lengthM: 126,
+            capacity: 640,
+            delayMinutes: 0,
+            statusText: a.current_status === 'STOPPED_AT' ? 'Stopped at Station (Live GPS)' : 'In Transit (Live GPS)',
+            description: `Live metro/light-rail GPS telemetry streamed directly from MassDOT MBTA v3 open API (${routeId}).`,
+            stops: [{ code: routeId.slice(0, 4).toUpperCase(), name: routeId, city: 'Boston', lon: a.longitude, lat: a.latitude, elevM: 12, time: formatIsoClock(a.updated_at) }],
+            corridor: [[a.longitude, a.latitude, 12]],
+            metrics: buildRouteMetrics([[a.longitude, a.latitude, 12]]),
+          };
+        });
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+};
+
+function parseIsoDurationMin(str) {
+  if (!str) return 0;
+  const h = Number((str.match(/(\d+)H/) || [])[1] || 0);
+  const m = Number((str.match(/(\d+)M/) || [])[1] || 0);
+  return h * 60 + m;
+}
 
 /**
- * Prepare curated global showcase trains with precomputed corridor metrics.
+ * Live Adapter 5: Norway Entur Open SIRI-VM Rail GPS (Vy, SJ Nord & Go-Ahead Nordic, ACAO: *)
+ */
+export const enturNorwayAdapter = {
+  id: 'entur-no',
+  name: 'Entur Norway Rail (Vy / SJ / Go-Ahead)',
+  region: 'Europe',
+  country: 'Norway',
+  license: 'NLOD 2.0 (Open Data)',
+  datasets: [
+    ['VYG', 'Vy Group', '#16a34a'],
+    ['SJN', 'SJ Nord', '#0284c7'],
+    ['GOA', 'Go-Ahead Nordic', '#0d9488'],
+  ],
+  async fetchTrains() {
+    if (typeof DOMParser === 'undefined') return [];
+    const out = [];
+    await Promise.allSettled(
+      this.datasets.map(async ([ds, opName, color]) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 9000);
+        try {
+          const res = await fetch(`https://api.entur.io/realtime/v1/rest/vm?datasetId=${ds}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) return;
+          const xmlText = await res.text();
+          const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+          const activities = doc.getElementsByTagName('VehicleActivity');
+          for (let i = 0; i < Math.min(activities.length, 60); i += 1) {
+            const act = activities[i];
+            const lat = Number(act.getElementsByTagName('Latitude')[0]?.textContent);
+            const lon = Number(act.getElementsByTagName('Longitude')[0]?.textContent);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+            const lineRef = act.getElementsByTagName('LineRef')[0]?.textContent || '';
+            const lineCode = lineRef.split(':').pop() || ds;
+            const journeyRef = act.getElementsByTagName('VehicleJourneyRef')[0]?.textContent || '';
+            const vehRef = act.getElementsByTagName('VehicleRef')[0]?.textContent || `${ds}-${i}`;
+            const recordedAt = act.getElementsByTagName('RecordedAtTime')[0]?.textContent || '';
+            const delayIso = act.getElementsByTagName('Delay')[0]?.textContent || '';
+            const delayMinutes = parseIsoDurationMin(delayIso);
+            const pairMatch = journeyRef.match(/(\d+)_([A-Za-z]+)-([A-Za-z]+)/);
+            const trNum = pairMatch ? pairMatch[1] : vehRef.split('-')[0];
+            const orig = pairMatch ? pairMatch[2].toUpperCase() : 'NOR';
+            const dest = pairMatch ? pairMatch[3].toUpperCase() : '';
+            out.push({
+              id: `no-${ds.toLowerCase()}-${trNum}-${i}`,
+              number: `${ds} ${trNum}`,
+              name: `${opName} ${lineCode}${orig && dest ? ` (${orig}→${dest})` : ''}`,
+              operator: opName,
+              region: 'Europe',
+              country: 'Norway',
+              category: /^L|^R\d/.test(lineCode) ? 'Commuter' : 'Express',
+              scope: 'National',
+              sourceType: 'live',
+              sourceLabel: `LIVE GPS · Entur ${ds}`,
+              sourceTimestamp: recordedAt || new Date().toISOString(),
+              biome: 'nordic-boreal',
+              modelType: 'highspeed-aerodynamic',
+              accentColor: color,
+              livery: { body: '#f1f5f9', stripe: color, accent: '#facc15', nose: color, roof: '#334155' },
+              lat,
+              lon,
+              headingDeg: Number(act.getElementsByTagName('Bearing')[0]?.textContent) || 0,
+              speedKmh: 0,
+              maxKmh: 210,
+              elevationM: 120,
+              progress: 0.5,
+              distanceCoveredKm: 0,
+              totalDistanceKm: 0,
+              gradePct: 0,
+              cars: 5,
+              electrified: true,
+              gauge: '1,435 mm (Standard)',
+              traction: '15 kV 16.7 Hz AC',
+              rollingStock: 'FLIRT / Class 73 EMU',
+              manufacturer: 'Stadler / Adtranz',
+              lengthM: 105,
+              capacity: 260,
+              delayMinutes,
+              statusText: delayMinutes > 2 ? `Running ${delayMinutes} min late (Live GPS)` : 'On Time (Live GPS)',
+              description: `Live Norwegian railway GPS telemetry from Entur open SIRI-VM feed (${opName}, line ${lineCode}).`,
+              stops: [
+                { code: orig, name: orig || 'Origin', city: 'Norway', lon, lat, elevM: 120, time: formatIsoClock(recordedAt) },
+                ...(dest ? [{ code: dest, name: dest, city: 'Norway', lon, lat, elevM: 120, time: '—' }] : []),
+              ],
+              corridor: [[lon, lat, 120]],
+              metrics: buildRouteMetrics([[lon, lat, 120]]),
+            });
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }),
+    );
+    return out;
+  },
+};
+
+export const LIVE_ADAPTERS = [
+  digitrafficAdapter,
+  enturNorwayAdapter,
+  amtrakerAdapter,
+  mbtaAdapter,
+  mbtaSubwayAdapter,
+];
+
+/**
+ * Prepare curated global showcase trains with precomputed corridor metrics (deduplicated by ID).
  */
 export function createShowcaseState() {
-  return SHOWCASE_TRAINS.map((train) => {
+  const seen = new Set();
+  const out = [];
+  for (const train of SHOWCASE_TRAINS) {
+    if (!train?.id || seen.has(train.id)) continue;
+    seen.add(train.id);
     const metrics = buildRouteMetrics(train.corridor);
-    return {
+    out.push({
       ...train,
       metrics,
       totalDistanceKm: metrics.totalKm,
       delayMinutes: 0,
       statusText: 'On Time (Schedule)',
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /**

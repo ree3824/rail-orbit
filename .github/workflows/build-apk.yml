@@ -70,12 +70,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.1.0"
+          TAG="v1.2.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" RailOrbit.apk --clobber
           else
             gh release create "$TAG" RailOrbit.apk \
-              --title "RailOrbit Android APK v1.1.0 (Android 11+)" \
-              --notes "Download **RailOrbit.apk** below to install RailOrbit on Android phones running **Android 11 through Android 16** (API 30–36, above Android 10). Includes safe-area inset handling for notches and gesture bars on Android 15/16. Enable *Install unknown apps* for your browser when prompted." \
+              --title "RailOrbit Android APK v1.2.0 (Android 11+)" \
+              --notes "Includes expanded Indian Railways Local EMU, MEMU, DEMU, Passenger & Mountain routes across all 18 zones, global corridors (Japan, USA, Brazil, Russia, China, Europe, Australia, NZ & more), live Norway Entur + expanded Finland/USA GPS feeds, Bay of Bengal & major sea labels, and all-train map labels without solo highlight. Requires Android 11–16 (API 30–36)." \
               --latest
           fi

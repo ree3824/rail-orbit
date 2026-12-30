@@ -8,6 +8,8 @@
  */
 
 import { WORLD_CORRIDORS } from './worldCorridors.js';
+import { INDIA_LOCAL_NETWORK } from './indiaLocalNetwork.js';
+import { WORLD_NETWORK_EXPANSION } from './worldNetworkExpansion.js';
 
 export const SHOWCASE_TRAINS = [
   {
@@ -865,4 +867,6 @@ export const SHOWCASE_TRAINS = [
     ],
   },
   ...WORLD_CORRIDORS,
+  ...INDIA_LOCAL_NETWORK,
+  ...WORLD_NETWORK_EXPANSION,
 ];

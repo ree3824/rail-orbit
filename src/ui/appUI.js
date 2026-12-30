@@ -11,7 +11,23 @@ import {
 import { formatTemperature, formatWind } from '../services/weather.js';
 import { resolveRollingStockMeta } from '../scene3d/rollingStockMeta.js';
 
-const REGIONS = ['All', 'Live GPS', 'International', 'India', 'Europe', 'Asia', 'Americas', 'Oceania/Africa'];
+const REGIONS = [
+  'All',
+  'Live GPS',
+  'India',
+  'Local EMU',
+  'MEMU / DEMU',
+  'Passenger',
+  'HSR / Express',
+  'Japan',
+  'USA',
+  'Brazil',
+  'Russia',
+  'China',
+  'Europe',
+  'Australia / NZ',
+  'International',
+];
 
 const BIOME_LABELS = {
   'indian-plains': 'Gangetic Plains',
@@ -272,10 +288,11 @@ export function createAppUI(root, handlers) {
 
           <h3>Live &amp; Global Data Sources</h3>
           <ul>
-            <li><strong>Finland Live GPS (CC BY 4.0)</strong>: Fintraffic / Digitraffic real-time GeoJSON train locations (<code>rata.digitraffic.fi</code>).</li>
-            <li><strong>North America Live GPS</strong>: Amtraker v3 open feed (Amtrak, Brightline, VIA Rail) + MassDOT <strong>MBTA v3</strong> Boston Commuter Rail.</li>
-            <li><strong>54 Global Flagship Corridors</strong>: 17 Indian national corridors across all zones + 37 major international &amp; national routes spanning 33 countries across Asia, Europe, Americas, Africa, and Oceania — transparently marked <code>SCHEDULE</code>.</li>
-            <li><strong>Why not every train on Earth live?</strong> National railway backends (Indian Railways NTES, China 12306, JR, SNCF, DB, Network Rail) require private API keys or backend proxies. Apps showing 2,000+ trains per country rely on dedicated backend servers; RailOrbit stays strictly client-side and keyless.</li>
+            <li><strong>Finland Live GPS (CC BY 4.0)</strong>: Fintraffic / Digitraffic real-time GeoJSON (<code>rata.digitraffic.fi</code> — full live feed up to 250 trains).</li>
+            <li><strong>Norway Live GPS (NLOD 2.0)</strong>: Entur open SIRI-VM real-time XML across Vy (<code>VYG</code>), SJ Nord (<code>SJN</code>), and Go-Ahead Nordic (<code>GOA</code>).</li>
+            <li><strong>North America Live GPS</strong>: Amtraker v3 (Amtrak, Brightline, VIA Rail — up to 250 active trains) + MassDOT <strong>MBTA v3</strong> Boston Commuter Rail &amp; Subway/Light Rail.</li>
+            <li><strong>India &amp; Global Timetable Atlas (200+ corridors)</strong>: Indian Railways suburban <strong>Local EMU</strong> (Mumbai, Kolkata, Chennai, Hyderabad MMTS, Delhi, Pune), <strong>MEMU / DEMU</strong>, Ordinary <strong>Passenger</strong> &amp; Heritage Mountain trains across all 18 zones — plus Japan, USA, Brazil, Russia, China, Europe, Australia, New Zealand, Asia, Middle East, Africa, and Americas — transparently labeled by category / <code>SCHEDULE</code>.</li>
+            <li><strong>Why not every train on Earth live?</strong> National railway backends (Indian Railways NTES, China 12306, JR, RZD, SNCF, DB, Network Rail) require private API keys or backend servers. RailOrbit stays strictly client-side and keyless, clearly distinguishing real <strong>Live GPS</strong> trains from schedule-interpolated routes.</li>
           </ul>
 
           <h3>Keyless Satellite, Weather &amp; 3D Stack</h3>
@@ -365,19 +382,29 @@ export function createAppUI(root, handlers) {
     coachSelect.style.display = state.cameraMode === 'coach' ? 'inline-block' : 'none';
   }
 
+  let visibleListLimit = 80;
+
   function getFilteredTrains() {
     const q = state.search.trim().toLowerCase();
+    const f = state.filter;
     return state.trains.filter((t) => {
-      if (state.filter === 'Live GPS' && t.sourceType !== 'live') return false;
-      if (state.filter === 'International' && t.scope !== 'International') return false;
-      if (
-        state.filter !== 'All' &&
-        state.filter !== 'Live GPS' &&
-        state.filter !== 'International' &&
-        t.region !== state.filter
-      ) {
-        return false;
-      }
+      const cat = (t.category || '').toLowerCase();
+      const ctry = (t.country || '').toLowerCase();
+      const nameL = (t.name || '').toLowerCase();
+      if (f === 'Live GPS' && t.sourceType !== 'live') return false;
+      else if (f === 'International' && t.scope !== 'International') return false;
+      else if (f === 'Local EMU' && !cat.includes('local') && !cat.includes('commuter') && !nameL.includes('local') && !nameL.includes('mmts')) return false;
+      else if (f === 'MEMU / DEMU' && !cat.includes('memu') && !cat.includes('demu') && !nameL.includes('memu') && !nameL.includes('demu')) return false;
+      else if (f === 'Passenger' && !cat.includes('passenger') && !cat.includes('mountain') && !nameL.includes('passenger')) return false;
+      else if (f === 'HSR / Express' && !cat.includes('hsr') && !cat.includes('express') && !cat.includes('sleeper') && t.modelType !== 'highspeed-aerodynamic') return false;
+      else if (f === 'Japan' && ctry !== 'japan') return false;
+      else if (f === 'USA' && !ctry.includes('united states') && !ctry.includes('usa')) return false;
+      else if (f === 'Brazil' && ctry !== 'brazil') return false;
+      else if (f === 'Russia' && ctry !== 'russia') return false;
+      else if (f === 'China' && ctry !== 'china') return false;
+      else if (f === 'Australia / NZ' && ctry !== 'australia' && ctry !== 'new zealand') return false;
+      else if ((f === 'India' || f === 'Europe') && t.region !== f) return false;
+
       if (!q) return true;
       const hay = [
         t.name,
@@ -385,6 +412,7 @@ export function createAppUI(root, handlers) {
         t.operator,
         t.country,
         t.region,
+        t.category,
         t.origName,
         t.destName,
         ...(t.stops || []).map((s) => `${s.name} ${s.code} ${s.city || ''}`),
@@ -403,37 +431,51 @@ export function createAppUI(root, handlers) {
       return;
     }
 
-    trainListEl.innerHTML = filtered
-      .slice(0, 120)
-      .map((t) => {
-        const origin = t.stops?.[0]?.name || t.origName || t.country;
-        const dest = t.stops?.[t.stops.length - 1]?.name || t.destName || '';
-        const routeStr = dest && dest !== origin ? `${origin} → ${dest}` : origin;
-        const isSel = t.id === state.selectedId;
-        const badgeClass = t.sourceType === 'live' ? 'badge--live' : 'badge--schedule';
-        const badgeText = t.sourceType === 'live' ? 'Live' : 'Sched';
+    const shown = filtered.slice(0, visibleListLimit);
+    const remaining = filtered.length - shown.length;
+    const countBanner = `<div class="list-count mono" style="font-size:10px;color:#94a3b8;padding:0 2px 6px;">Showing ${shown.length} of ${filtered.length} trains</div>`;
+    const loadMoreBtn =
+      remaining > 0
+        ? `<button type="button" class="chip" id="load-more-trains-btn" style="width:100%;justify-content:center;margin-top:8px;padding:8px;">Load more (${remaining} remaining)</button>`
+        : '';
 
-        return `
-          <button type="button" class="train-card${isSel ? ' is-selected' : ''}" data-train-id="${t.id}" role="listitem">
-            <div class="train-card__top">
-              <div class="train-card__name">
-                <span class="train-card__swatch" style="background:${t.accentColor || '#eab346'}"></span>
-                <span>${t.name}</span>
+    trainListEl.innerHTML =
+      countBanner +
+      shown
+        .map((t) => {
+          const origin = t.stops?.[0]?.name || t.origName || t.country;
+          const dest = t.stops?.[t.stops.length - 1]?.name || t.destName || '';
+          const routeStr = dest && dest !== origin ? `${origin} → ${dest}` : origin;
+          const isSel = t.id === state.selectedId;
+          const badgeClass = t.sourceType === 'live' ? 'badge--live' : 'badge--schedule';
+          const badgeText = t.sourceType === 'live' ? 'Live' : t.category || 'Sched';
+
+          return `
+            <button type="button" class="train-card${isSel ? ' is-selected' : ''}" data-train-id="${t.id}" role="listitem">
+              <div class="train-card__top">
+                <div class="train-card__name">
+                  <span class="train-card__swatch" style="background:${t.accentColor || '#eab346'}"></span>
+                  <span>${t.name}</span>
+                </div>
+                <span class="badge ${badgeClass}">${badgeText}</span>
               </div>
-              <span class="badge ${badgeClass}">${badgeText}</span>
-            </div>
-            <div class="train-card__route">${routeStr}</div>
-            <div class="train-card__meta">
-              <span class="mono">${t.number} · ${t.country}</span>
-              <span class="mono">${formatSpeed(t.speedKmh || 0, state.unit)}</span>
-            </div>
-          </button>
-        `;
-      })
-      .join('');
+              <div class="train-card__route">${routeStr}</div>
+              <div class="train-card__meta">
+                <span class="mono">${t.number} · ${t.country}</span>
+                <span class="mono">${formatSpeed(t.speedKmh || 0, state.unit)}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join('') +
+      loadMoreBtn;
 
     trainListEl.querySelectorAll('[data-train-id]').forEach((card) => {
       card.addEventListener('click', () => handlers.onSelectTrain(card.dataset.trainId));
+    });
+    trainListEl.querySelector('#load-more-trains-btn')?.addEventListener('click', () => {
+      visibleListLimit += 100;
+      renderTrainList();
     });
   }
 

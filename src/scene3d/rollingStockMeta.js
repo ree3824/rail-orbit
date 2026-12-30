@@ -65,6 +65,41 @@ export function resolveRollingStockMeta(train) {
         bogieType = 'Narrow-Gauge Coil Bogie (762 mm)';
         wheelConfig = 'B-B Hydraulic Diesel';
         powerSpec = '520 kW · 762 mm Gauge';
+      } else if (train.category === 'Local EMU') {
+        locoClass = name.includes('mmts') ? 'MMTS EMU' : 'ICF/BOMB EMU';
+        locoRoadNo = train.number || String(hashNum(train.id, 900, 100));
+        shedCode = (train.operator || 'IR').includes('WR') ? 'WR · BCT EMU' : (train.operator || '').includes('CR') ? 'CR · KURLA' : (train.operator || '').includes('ER') ? 'ER · SDAH' : (train.operator || '').includes('SR') ? 'SR · TBM' : 'IR · EMU';
+        bogieType = 'Air-Spring Bolsterless Suburban';
+        wheelConfig = 'EMU Motor+Trailer';
+        powerSpec = '25 kV AC · High-Accel Commuter';
+      } else if (train.category === 'MEMU') {
+        locoClass = '3-PH MEMU';
+        locoRoadNo = train.number || String(hashNum(train.id, 900, 100));
+        shedCode = 'IR · MEMU';
+        bogieType = 'Bolsterless Secondary Air-Spring';
+        wheelConfig = 'MEMU 3-Phase IGBT';
+        powerSpec = '25 kV AC · 100–110 km/h';
+      } else if (train.category === 'DEMU') {
+        locoClass = '1600HP DEMU';
+        locoRoadNo = train.number || String(hashNum(train.id, 900, 100));
+        shedCode = 'IR · DEMU';
+        bogieType = 'Primary Coil + Secondary Air';
+        wheelConfig = 'DPC + Trailer';
+        powerSpec = '1,200 kW Diesel-Electric';
+      } else if (train.category === 'Mountain') {
+        locoClass = name.includes('nilgiri') ? 'X-CLASS RACK' : name.includes('darjeeling') ? 'B-CLASS STEAM' : 'NDM-6 / ZDM-3';
+        locoRoadNo = train.number || String(hashNum(train.id, 40, 12));
+        shedCode = 'IR · HERITAGE';
+        bogieType = 'Hill Narrow/Meter-Gauge Bogie';
+        wheelConfig = name.includes('nilgiri') ? '0-8-2T Rack' : 'B-B Mountain';
+        powerSpec = train.gauge || 'Hill Railway';
+      } else if (train.category === 'Passenger') {
+        locoClass = electrified ? 'WAP-4 / WAG-7' : 'WDP-4D';
+        locoRoadNo = String(hashNum(train.id, 900, 22201));
+        shedCode = 'IR · PASS';
+        bogieType = 'ICF All-Coil / LHB FIAT';
+        wheelConfig = 'Co-Co Passenger';
+        powerSpec = electrified ? '3,770 kW · 25 kV AC' : '3,350 kW Diesel';
       } else {
         locoClass = 'WDP-4D';
         locoRoadNo = String(hashNum(train.id, 300, 40101));
