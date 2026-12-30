@@ -109,10 +109,13 @@ export function computeCelestialState(date = new Date()) {
 
   return {
     timestamp: date.toISOString(),
-    sun: { lat: sunLat, lon: sunLon },
+    gmstDeg: gmst,
+    sun: { lat: sunLat, lon: sunLon, raDeg: sunEq.raDeg, decDeg: sunEq.decDeg },
     moon: {
       lat: moonLat,
       lon: moonLon,
+      raDeg: moonEq.raDeg,
+      decDeg: moonEq.decDeg,
       elongationDeg,
       illumination,
       illuminationPct,

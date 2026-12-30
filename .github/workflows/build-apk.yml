@@ -70,12 +70,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.3.0"
+          TAG="v1.4.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" RailOrbit.apk --clobber
           else
             gh release create "$TAG" RailOrbit.apk \
-              --title "RailOrbit Android APK v1.3.0 (Android 11+)" \
-              --notes "Adds deep-space twinkling starfield, diagonal Milky Way galaxy band, Andromeda (M31), Triangulum (M33), Whirlpool (M51), Sombrero (M104), Magellanic Clouds, live Sun & phase-accurate Moon positions, real-time Earth Day/Night terminator shadow, and interactive Sun/Moon fly-to controls. Requires Android 11–16 (API 30–36)." \
+              --title "RailOrbit Android APK v1.4.0 (Android 11+)" \
+              --notes "Upgrades the cosmos backdrop to a true rotating 3D celestial sphere: rotating Earth now smoothly moves the Milky Way, J2000 catalog galaxies (Andromeda M31, Triangulum M33, Whirlpool M51, Sombrero M104, LMC/SMC), 1,750 distant pinpoint stars, and deep-space Sun & phase-accurate Moon in real relative motion. Removes Sun/Moon stickers from Earth's continents and adds orbital limb framing when clicking Sun or Moon. Requires Android 11–16 (API 30–36)." \
               --latest
           fi

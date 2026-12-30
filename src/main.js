@@ -191,7 +191,10 @@ function init() {
       sceneViewer.setWeatherOverride(mode);
     },
     onBasemapChange: (mode) => globeMap.setBasemap(mode),
-    onProjectionChange: (proj) => globeMap.setProjection(proj),
+    onProjectionChange: (proj) => {
+      globeMap.setProjection(proj);
+      spaceBackdrop?.setCamera(globeMap.getCameraState());
+    },
     onLayerToggle: (key, enabled) => {
       if (key === 'terrain') globeMap.setTerrainEnabled(enabled);
       else if (key === 'buildings') globeMap.setBuildingsEnabled(enabled);
@@ -279,11 +282,12 @@ function init() {
   let currentCelestial = computeCelestialState(new Date());
   ui.updateCelestialStatus(currentCelestial);
   globeMap.updateCelestial(currentCelestial);
+  spaceBackdrop?.setCelestial(currentCelestial);
+  spaceBackdrop?.setCamera(globeMap.getCameraState());
 
   globeMap.map.on('move', () => {
     if (!spaceBackdrop || viewMode === '3d') return;
-    const c = globeMap.map.getCenter();
-    spaceBackdrop.setParallax(c.lng, c.lat);
+    spaceBackdrop.setCamera(globeMap.getCameraState());
   });
 
   setInterval(() => {
@@ -291,6 +295,7 @@ function init() {
     currentCelestial = computeCelestialState(new Date());
     ui.updateCelestialStatus(currentCelestial);
     globeMap.updateCelestial(currentCelestial);
+    spaceBackdrop?.setCelestial(currentCelestial);
   }, 30000);
 
   globeMap.map.on('load', () => {

@@ -7,111 +7,6 @@ import { buildTerminatorGeoJSON } from '../services/celestial.js';
 
 const WORLD_COUNTRIES_GEOJSON = feature(countriesTopo, countriesTopo.objects.countries);
 
-function createSunSprite() {
-  const s = 96;
-  const c = document.createElement('canvas');
-  c.width = s;
-  c.height = s;
-  const ctx = c.getContext('2d');
-  const cx = s / 2;
-  const cy = s / 2;
-
-  // Outer golden solar corona
-  const corona = ctx.createRadialGradient(cx, cy, 8, cx, cy, 46);
-  corona.addColorStop(0, 'rgba(255, 250, 210, 1)');
-  corona.addColorStop(0.28, 'rgba(251, 191, 36, 0.92)');
-  corona.addColorStop(0.55, 'rgba(245, 158, 11, 0.36)');
-  corona.addColorStop(1, 'rgba(245, 158, 11, 0)');
-  ctx.fillStyle = corona;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle solar rays
-  ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
-    ctx.lineTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
-    ctx.stroke();
-  }
-
-  // Crisp bright photosphere disc
-  ctx.fillStyle = '#fffbeb';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
-  ctx.fill();
-  return c;
-}
-
-function createMoonSprite(moonState) {
-  const s = 96;
-  const c = document.createElement('canvas');
-  c.width = s;
-  c.height = s;
-  const ctx = c.getContext('2d');
-  const cx = s / 2;
-  const cy = s / 2;
-  const r = 18;
-
-  // Soft silver-blue earthshine halo
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, 42);
-  halo.addColorStop(0, 'rgba(226, 232, 240, 0.52)');
-  halo.addColorStop(0.55, 'rgba(148, 163, 184, 0.16)');
-  halo.addColorStop(1, 'rgba(15, 23, 42, 0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Clip lunar sphere
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  // Dark nightside base with faint earthshine
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(0, 0, s, s);
-
-  // Subtle sunlit lunar surface with crater/mare tone
-  const elongRad = ((moonState?.elongationDeg ?? 180) * Math.PI) / 180;
-  const isWaxing = Math.sin(elongRad) >= 0;
-  const cosE = Math.cos(elongRad); // +1 new, 0 quarter, -1 full
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  // Outer lit semicircle (right side when waxing, left side when waning)
-  if (isWaxing) {
-    ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
-    ctx.ellipse(cx, cy, Math.abs(cosE) * r, r, 0, Math.PI / 2, -Math.PI / 2, cosE < 0);
-  } else {
-    ctx.arc(cx, cy, r, Math.PI / 2, -Math.PI / 2, false);
-    ctx.ellipse(cx, cy, Math.abs(cosE) * r, r, 0, -Math.PI / 2, Math.PI / 2, cosE < 0);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  // Faint mare shading dots for realism
-  ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
-  ctx.beginPath();
-  ctx.arc(cx - 5, cy - 4, 5, 0, Math.PI * 2);
-  ctx.arc(cx + 6, cy - 2, 4, 0, Math.PI * 2);
-  ctx.arc(cx + 2, cy + 7, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Crisp subtle rim ring
-  ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-  return c;
-}
-
 function createTrainSprite(bodyHex, stripeHex, roofHex = '#f8fafc') {
   const c = document.createElement('canvas');
   c.width = 48;
@@ -307,10 +202,6 @@ function createBaseStyle() {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
       },
-      'celestial-points': {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-      },
     },
     layers: [
       {
@@ -454,29 +345,7 @@ function createBaseStyle() {
         layout: { visibility: 'visible' },
         paint: {
           'fill-color': '#020617',
-          'fill-opacity': 0.34,
-        },
-      },
-      {
-        id: 'celestial-markers',
-        type: 'symbol',
-        source: 'celestial-points',
-        maxzoom: 6.5,
-        layout: {
-          'icon-image': ['get', 'icon'],
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 1.2, 0.56, 3.5, 0.44, 6, 0.34],
-          'icon-allow-overlap': true,
-          'text-field': ['get', 'label'],
-          'text-font': ['Noto Sans Bold'],
-          'text-size': 10.5,
-          'text-offset': [0, 1.9],
-          'text-anchor': 'top',
-          'text-allow-overlap': true,
-        },
-        paint: {
-          'text-color': ['get', 'textColor'],
-          'text-halo-color': 'rgba(4, 8, 16, 0.92)',
-          'text-halo-width': 1.5,
+          'fill-opacity': 0.36,
         },
       },
       {
@@ -670,15 +539,6 @@ export class GlobeMap {
             data: new Uint8Array(img.data.buffer),
           });
         });
-        if (!this.map.hasImage('sun-live')) {
-          const sc = createSunSprite();
-          const sImg = sc.getContext('2d').getImageData(0, 0, sc.width, sc.height);
-          this.map.addImage('sun-live', {
-            width: sc.width,
-            height: sc.height,
-            data: new Uint8Array(sImg.data.buffer),
-          });
-        }
       } catch {
         // Glowing circle layer remains visible even if sprite generation fails on an older WebView
       }
@@ -733,18 +593,6 @@ export class GlobeMap {
       const feat = e.features?.[0];
       if (!feat?.properties?.id) return;
       this.onSelectTrain(feat.properties.id);
-    });
-
-    this.map.on('click', 'celestial-markers', (e) => {
-      const body = e.features?.[0]?.properties?.body;
-      if (body === 'sun' || body === 'moon') this.flyToCelestial(body);
-    });
-
-    this.map.on('mouseenter', 'celestial-markers', () => {
-      this.map.getCanvas().style.cursor = 'pointer';
-    });
-    this.map.on('mouseleave', 'celestial-markers', () => {
-      this.map.getCanvas().style.cursor = '';
     });
 
     this.map.on('mouseenter', 'trains-gpu-hit', (e) => {
@@ -802,25 +650,24 @@ export class GlobeMap {
     }
   }
 
+  getCameraState() {
+    const c = this.map.getCenter();
+    return {
+      lng: c.lng,
+      lat: c.lat,
+      bearing: this.map.getBearing(),
+      pitch: this.map.getPitch(),
+      zoom: this.map.getZoom(),
+      projection: this.projectionMode,
+    };
+  }
+
   updateCelestial(cel) {
     if (!cel?.sun || !cel?.moon) return;
     this.currentCelestial = cel;
     if (!this.isReady) {
       this._pendingCelestial = cel;
       return;
-    }
-    try {
-      const mc = createMoonSprite(cel.moon);
-      const mImg = mc.getContext('2d').getImageData(0, 0, mc.width, mc.height);
-      const data = {
-        width: mc.width,
-        height: mc.height,
-        data: new Uint8Array(mImg.data.buffer),
-      };
-      if (this.map.hasImage('moon-live')) this.map.updateImage('moon-live', data);
-      else this.map.addImage('moon-live', data);
-    } catch {
-      // Moon sprite optional
     }
 
     const termGeo = buildTerminatorGeoJSON(cel.sun.lat, cel.sun.lon);
@@ -830,32 +677,6 @@ export class GlobeMap {
       'visibility',
       this.nightOverlayEnabled ? 'visible' : 'none',
     );
-
-    this.map.getSource('celestial-points')?.setData({
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {
-            body: 'sun',
-            icon: 'sun-live',
-            label: 'Sun · Live',
-            textColor: '#fde68a',
-          },
-          geometry: { type: 'Point', coordinates: [cel.sun.lon, cel.sun.lat] },
-        },
-        {
-          type: 'Feature',
-          properties: {
-            body: 'moon',
-            icon: 'moon-live',
-            label: `Moon · ${cel.moon.illuminationPct}%`,
-            textColor: '#e2e8f0',
-          },
-          geometry: { type: 'Point', coordinates: [cel.moon.lon, cel.moon.lat] },
-        },
-      ],
-    });
   }
 
   setNightOverlayEnabled(enabled) {
@@ -871,11 +692,52 @@ export class GlobeMap {
   flyToCelestial(body) {
     const target = body === 'moon' ? this.currentCelestial?.moon : this.currentCelestial?.sun;
     if (!target) return;
+
+    // Frame Earth from an orbital limb vantage point so the actual Sun or Moon shines
+    // out in open black deep space past Earth's glowing horizon (never on top of land).
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+    const latR = target.lat * DEG;
+    const lonR = target.lon * DEG;
+    const tVec = [Math.cos(latR) * Math.cos(lonR), Math.cos(latR) * Math.sin(lonR), Math.sin(latR)];
+    const anti = [-tVec[0], -tVec[1], -tVec[2]];
+
+    const rect = this.container?.getBoundingClientRect();
+    const isPortrait = rect ? rect.height > rect.width * 1.1 : false;
+
+    const zUp = Math.abs(anti[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+    // Local east = zUp x anti, local north = anti x east
+    let ex = zUp[1] * anti[2] - zUp[2] * anti[1];
+    let ey = zUp[2] * anti[0] - zUp[0] * anti[2];
+    let ez = zUp[0] * anti[1] - zUp[1] * anti[0];
+    const eLen = Math.hypot(ex, ey, ez) || 1;
+    ex /= eLen; ey /= eLen; ez /= eLen;
+    let nx = anti[1] * ez - anti[2] * ey;
+    let ny = anti[2] * ex - anti[0] * ez;
+    let nz = anti[0] * ey - anti[1] * ex;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    nx /= nLen; ny /= nLen; nz /= nLen;
+
+    const shiftRad = (isPortrait ? 28 : 26) * DEG;
+    const cs = Math.cos(shiftRad);
+    const sn = Math.sin(shiftRad);
+    // Landscape: shift camera +east so body sits RIGHT of Earth; Portrait: shift +north so body sits ABOVE Earth
+    const sx = isPortrait ? nx : ex;
+    const sy = isPortrait ? ny : ey;
+    const sz = isPortrait ? nz : ez;
+    const cx = cs * anti[0] + sn * sx;
+    const cy = cs * anti[1] + sn * sy;
+    const cz = cs * anti[2] + sn * sz;
+
+    const camLat = Math.max(-58, Math.min(58, Math.asin(Math.max(-1, Math.min(1, cz))) * RAD));
+    const camLon = Math.atan2(cy, cx) * RAD;
+
     this.map.flyTo({
-      center: [target.lon, target.lat],
-      zoom: 2.35,
-      pitch: 8,
-      duration: 1300,
+      center: [camLon, camLat],
+      zoom: isPortrait ? 1.0 : 1.45,
+      pitch: 0,
+      bearing: 0,
+      duration: 1450,
     });
   }
 

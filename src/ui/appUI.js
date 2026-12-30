@@ -83,11 +83,11 @@ export function createAppUI(root, handlers) {
           <canvas id="starfield-canvas" aria-hidden="true"></canvas>
           <div id="map-container"></div>
           <div class="celestial-hud" id="celestial-hud" role="toolbar" aria-label="Live Sun, Moon, and Night Shadow Status">
-            <button type="button" class="celestial-chip" id="celestial-sun-btn" title="Fly to live subsolar point (Sun)">
+            <button type="button" class="celestial-chip" id="celestial-sun-btn" title="Rotate Earth to view the live Sun in deep space (coordinates show current subsolar noon point)">
               <span class="celestial-icon celestial-icon--sun">☀</span>
               <span class="mono" id="celestial-sun-text">Sun Live…</span>
             </button>
-            <button type="button" class="celestial-chip" id="celestial-moon-btn" title="Fly to live sublunar point (Moon)">
+            <button type="button" class="celestial-chip" id="celestial-moon-btn" title="Rotate Earth to view the live Moon phase in deep space">
               <span class="celestial-icon celestial-icon--moon">☾</span>
               <span class="mono" id="celestial-moon-text">Moon Live…</span>
             </button>
@@ -1019,7 +1019,7 @@ export function createAppUI(root, handlers) {
         const lonS = `${Math.abs(cel.sun.lon).toFixed(0)}°${cel.sun.lon >= 0 ? 'E' : 'W'}`;
         const utc = new Date(cel.timestamp || Date.now());
         const hhmm = `${String(utc.getUTCHours()).padStart(2, '0')}:${String(utc.getUTCMinutes()).padStart(2, '0')} UTC`;
-        sunEl.textContent = `Sun ${latS} ${lonS} · ${hhmm}`;
+        sunEl.textContent = `Noon ${latS} ${lonS} · ${hhmm}`;
       }
       if (moonEl && cel?.moon) {
         moonEl.textContent = `${cel.moon.phaseName} ${cel.moon.illuminationPct}%`;
