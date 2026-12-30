@@ -3,8 +3,114 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { feature } from 'topojson-client';
 import countriesTopo from 'world-atlas/countries-110m.json';
 import { splitCorridorAt } from '../services/geo.js';
+import { buildTerminatorGeoJSON } from '../services/celestial.js';
 
 const WORLD_COUNTRIES_GEOJSON = feature(countriesTopo, countriesTopo.objects.countries);
+
+function createSunSprite() {
+  const s = 96;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+
+  // Outer golden solar corona
+  const corona = ctx.createRadialGradient(cx, cy, 8, cx, cy, 46);
+  corona.addColorStop(0, 'rgba(255, 250, 210, 1)');
+  corona.addColorStop(0.28, 'rgba(251, 191, 36, 0.92)');
+  corona.addColorStop(0.55, 'rgba(245, 158, 11, 0.36)');
+  corona.addColorStop(1, 'rgba(245, 158, 11, 0)');
+  ctx.fillStyle = corona;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle solar rays
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+    ctx.lineTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
+    ctx.stroke();
+  }
+
+  // Crisp bright photosphere disc
+  ctx.fillStyle = '#fffbeb';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fill();
+  return c;
+}
+
+function createMoonSprite(moonState) {
+  const s = 96;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+  const r = 18;
+
+  // Soft silver-blue earthshine halo
+  const halo = ctx.createRadialGradient(cx, cy, r * 0.8, cx, cy, 42);
+  halo.addColorStop(0, 'rgba(226, 232, 240, 0.52)');
+  halo.addColorStop(0.55, 'rgba(148, 163, 184, 0.16)');
+  halo.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Clip lunar sphere
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Dark nightside base with faint earthshine
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, s, s);
+
+  // Subtle sunlit lunar surface with crater/mare tone
+  const elongRad = ((moonState?.elongationDeg ?? 180) * Math.PI) / 180;
+  const isWaxing = Math.sin(elongRad) >= 0;
+  const cosE = Math.cos(elongRad); // +1 new, 0 quarter, -1 full
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  // Outer lit semicircle (right side when waxing, left side when waning)
+  if (isWaxing) {
+    ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
+    ctx.ellipse(cx, cy, Math.abs(cosE) * r, r, 0, Math.PI / 2, -Math.PI / 2, cosE < 0);
+  } else {
+    ctx.arc(cx, cy, r, Math.PI / 2, -Math.PI / 2, false);
+    ctx.ellipse(cx, cy, Math.abs(cosE) * r, r, 0, -Math.PI / 2, Math.PI / 2, cosE < 0);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Faint mare shading dots for realism
+  ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
+  ctx.beginPath();
+  ctx.arc(cx - 5, cy - 4, 5, 0, Math.PI * 2);
+  ctx.arc(cx + 6, cy - 2, 4, 0, Math.PI * 2);
+  ctx.arc(cx + 2, cy + 7, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp subtle rim ring
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  return c;
+}
 
 function createTrainSprite(bodyHex, stripeHex, roofHex = '#f8fafc') {
   const c = document.createElement('canvas');
@@ -197,6 +303,14 @@ function createBaseStyle() {
           })),
         },
       },
+      terminator: {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      },
+      'celestial-points': {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      },
     },
     layers: [
       {
@@ -331,6 +445,38 @@ function createBaseStyle() {
           'text-halo-color': 'rgba(7, 16, 28, 0.85)',
           'text-halo-width': 1.4,
           'text-opacity': 0.88,
+        },
+      },
+      {
+        id: 'terminator-fill',
+        type: 'fill',
+        source: 'terminator',
+        layout: { visibility: 'visible' },
+        paint: {
+          'fill-color': '#020617',
+          'fill-opacity': 0.34,
+        },
+      },
+      {
+        id: 'celestial-markers',
+        type: 'symbol',
+        source: 'celestial-points',
+        maxzoom: 6.5,
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 1.2, 0.56, 3.5, 0.44, 6, 0.34],
+          'icon-allow-overlap': true,
+          'text-field': ['get', 'label'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 10.5,
+          'text-offset': [0, 1.9],
+          'text-anchor': 'top',
+          'text-allow-overlap': true,
+        },
+        paint: {
+          'text-color': ['get', 'textColor'],
+          'text-halo-color': 'rgba(4, 8, 16, 0.92)',
+          'text-halo-width': 1.5,
         },
       },
       {
@@ -470,6 +616,8 @@ export class GlobeMap {
     this.lastCoordEmit = 0;
     this.isReady = false;
     this.showStations = true;
+    this.nightOverlayEnabled = true;
+    this.currentCelestial = null;
     this.terrainEnabled = true;
     this.terrainActiveOnMap = false;
     this.projectionMode = 'globe';
@@ -485,6 +633,7 @@ export class GlobeMap {
       maxPitch: 75,
       fadeDuration: 120,
       maxTileCacheSize: 64,
+      canvasContextAttributes: { alpha: true },
       attributionControl: true,
     });
 
@@ -521,6 +670,15 @@ export class GlobeMap {
             data: new Uint8Array(img.data.buffer),
           });
         });
+        if (!this.map.hasImage('sun-live')) {
+          const sc = createSunSprite();
+          const sImg = sc.getContext('2d').getImageData(0, 0, sc.width, sc.height);
+          this.map.addImage('sun-live', {
+            width: sc.width,
+            height: sc.height,
+            data: new Uint8Array(sImg.data.buffer),
+          });
+        }
       } catch {
         // Glowing circle layer remains visible even if sprite generation fails on an older WebView
       }
@@ -543,6 +701,10 @@ export class GlobeMap {
       if (this._pendingRoute) {
         this.syncSelectedRoute(this._pendingRoute);
         this._pendingRoute = null;
+      }
+      if (this._pendingCelestial) {
+        this.updateCelestial(this._pendingCelestial);
+        this._pendingCelestial = null;
       }
     };
     this.map.on('style.load', initReady);
@@ -571,6 +733,18 @@ export class GlobeMap {
       const feat = e.features?.[0];
       if (!feat?.properties?.id) return;
       this.onSelectTrain(feat.properties.id);
+    });
+
+    this.map.on('click', 'celestial-markers', (e) => {
+      const body = e.features?.[0]?.properties?.body;
+      if (body === 'sun' || body === 'moon') this.flyToCelestial(body);
+    });
+
+    this.map.on('mouseenter', 'celestial-markers', () => {
+      this.map.getCanvas().style.cursor = 'pointer';
+    });
+    this.map.on('mouseleave', 'celestial-markers', () => {
+      this.map.getCanvas().style.cursor = '';
     });
 
     this.map.on('mouseenter', 'trains-gpu-hit', (e) => {
@@ -602,14 +776,15 @@ export class GlobeMap {
   #syncSkyForBasemap() {
     try {
       const isDark = this.currentBasemap === 'radar' || this.currentBasemap === 'satellite';
+      const isGlobe = this.projectionMode === 'globe';
       this.map.setSky({
-        'sky-color': isDark ? '#0e1e30' : '#8ec5eb',
-        'sky-horizon-blend': 0.5,
-        'horizon-color': isDark ? '#253f59' : '#e2f1fa',
-        'horizon-fog-blend': 0.55,
-        'fog-color': isDark ? '#1a2f45' : '#dcecf7',
+        'sky-color': isGlobe ? 'rgba(0, 0, 0, 0)' : isDark ? '#0e1e30' : '#8ec5eb',
+        'sky-horizon-blend': isGlobe ? 0.1 : 0.5,
+        'horizon-color': isDark ? '#1e4268' : '#7dd3fc',
+        'horizon-fog-blend': isGlobe ? 0.25 : 0.55,
+        'fog-color': isDark ? '#0c233a' : '#dcecf7',
         'fog-ground-blend': 0.25,
-        'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 5, 0.55, 11, 0.12],
+        'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.72, 5, 0.42, 11, 0.08],
       });
     } catch {
       // Sky optional
@@ -621,9 +796,87 @@ export class GlobeMap {
     if (!this.isReady) return;
     try {
       this.map.setProjection({ type: this.projectionMode });
+      this.#syncSkyForBasemap();
     } catch {
       // ignore fallback
     }
+  }
+
+  updateCelestial(cel) {
+    if (!cel?.sun || !cel?.moon) return;
+    this.currentCelestial = cel;
+    if (!this.isReady) {
+      this._pendingCelestial = cel;
+      return;
+    }
+    try {
+      const mc = createMoonSprite(cel.moon);
+      const mImg = mc.getContext('2d').getImageData(0, 0, mc.width, mc.height);
+      const data = {
+        width: mc.width,
+        height: mc.height,
+        data: new Uint8Array(mImg.data.buffer),
+      };
+      if (this.map.hasImage('moon-live')) this.map.updateImage('moon-live', data);
+      else this.map.addImage('moon-live', data);
+    } catch {
+      // Moon sprite optional
+    }
+
+    const termGeo = buildTerminatorGeoJSON(cel.sun.lat, cel.sun.lon);
+    this.map.getSource('terminator')?.setData(termGeo);
+    this.map.setLayoutProperty(
+      'terminator-fill',
+      'visibility',
+      this.nightOverlayEnabled ? 'visible' : 'none',
+    );
+
+    this.map.getSource('celestial-points')?.setData({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            body: 'sun',
+            icon: 'sun-live',
+            label: 'Sun · Live',
+            textColor: '#fde68a',
+          },
+          geometry: { type: 'Point', coordinates: [cel.sun.lon, cel.sun.lat] },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            body: 'moon',
+            icon: 'moon-live',
+            label: `Moon · ${cel.moon.illuminationPct}%`,
+            textColor: '#e2e8f0',
+          },
+          geometry: { type: 'Point', coordinates: [cel.moon.lon, cel.moon.lat] },
+        },
+      ],
+    });
+  }
+
+  setNightOverlayEnabled(enabled) {
+    this.nightOverlayEnabled = Boolean(enabled);
+    if (!this.isReady) return;
+    this.map.setLayoutProperty(
+      'terminator-fill',
+      'visibility',
+      this.nightOverlayEnabled ? 'visible' : 'none',
+    );
+  }
+
+  flyToCelestial(body) {
+    const target = body === 'moon' ? this.currentCelestial?.moon : this.currentCelestial?.sun;
+    if (!target) return;
+    this.map.flyTo({
+      center: [target.lon, target.lat],
+      zoom: 2.35,
+      pitch: 8,
+      duration: 1300,
+    });
   }
 
   #syncAdaptiveTerrain() {

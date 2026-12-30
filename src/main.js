@@ -2,6 +2,8 @@ import './styles/tokens.css';
 import './styles/main.css';
 import { createAppUI } from './ui/appUI.js';
 import { GlobeMap } from './map/globeMap.js';
+import { createSpaceBackdrop } from './map/spaceBackdrop.js';
+import { computeCelestialState } from './services/celestial.js';
 import { TrainSceneViewer } from './scene3d/trainSceneViewer.js';
 import {
   LIVE_ADAPTERS,
@@ -127,6 +129,7 @@ function init() {
       ui.setViewMode(mode);
       const needsScene = mode === '3d' || mode === 'split';
       sceneViewer.setActive(needsScene);
+      spaceBackdrop?.setActive(mode !== '3d');
       const train = getSelectedTrain();
       if (needsScene && train) {
         sceneViewer.setTrain(train);
@@ -216,9 +219,12 @@ function init() {
       ui.showToast(autoFollow ? 'Auto-following train on satellite globe' : 'Free camera unlocked');
     },
     onRefreshFeeds: () => fetchLiveFeeds(true),
+    onFlyToCelestial: (body) => globeMap.flyToCelestial(body),
+    onToggleNightOverlay: (enabled) => globeMap.setNightOverlayEnabled(enabled),
   });
 
-  const { mapContainer, sceneContainer } = ui.getContainers();
+  const { mapContainer, sceneContainer, starfieldCanvas } = ui.getContainers();
+  const spaceBackdrop = starfieldCanvas ? createSpaceBackdrop(starfieldCanvas) : null;
 
   globeMap = new GlobeMap(mapContainer, {
     onSelectTrain: (id) => {
@@ -270,10 +276,28 @@ function init() {
   globeMap.syncSelectedRoute(initialTrain);
   globeMap.syncTrainMarkers(getAllTrains(), selectedId);
 
+  let currentCelestial = computeCelestialState(new Date());
+  ui.updateCelestialStatus(currentCelestial);
+  globeMap.updateCelestial(currentCelestial);
+
+  globeMap.map.on('move', () => {
+    if (!spaceBackdrop || viewMode === '3d') return;
+    const c = globeMap.map.getCenter();
+    spaceBackdrop.setParallax(c.lng, c.lat);
+  });
+
+  setInterval(() => {
+    if (document.hidden) return;
+    currentCelestial = computeCelestialState(new Date());
+    ui.updateCelestialStatus(currentCelestial);
+    globeMap.updateCelestial(currentCelestial);
+  }, 30000);
+
   globeMap.map.on('load', () => {
     globeMap.syncCorridors(getAllTrains());
     globeMap.syncSelectedRoute(getSelectedTrain());
     globeMap.syncTrainMarkers(getAllTrains(), selectedId);
+    globeMap.updateCelestial(currentCelestial);
     if (initialHash.train && initialTrain && viewMode !== '3d') {
       globeMap.flyToTrain(initialTrain, { zoom: 9.8, pitch: 58 });
     }

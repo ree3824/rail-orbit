@@ -98,6 +98,115 @@ a:focus-visible {
   grid-template-columns: 1fr 1fr;
 }
 
+.map-pane {
+  background: #03060d;
+}
+
+#starfield-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+#map-container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.celestial-hud {
+  position: fixed;
+  bottom: 42px;
+  right: 14px;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(8, 12, 20, 0.78);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-panel);
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  transition: right 0.34s var(--ease-cinema), opacity 0.2s ease;
+}
+
+.celestial-hud::-webkit-scrollbar {
+  display: none;
+}
+
+.has-inspector .celestial-hud {
+  right: calc(var(--right-panel-width) + 26px);
+}
+
+.app-shell[data-view='3d'] .celestial-hud {
+  display: none;
+}
+
+.celestial-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.celestial-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.celestial-chip.is-on {
+  color: var(--text-primary);
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(14, 165, 233, 0.14);
+}
+
+.celestial-icon--sun {
+  color: #fbbf24;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.celestial-icon--moon {
+  color: #e2e8f0;
+  font-size: 12px;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .celestial-hud {
+    bottom: 68px;
+    right: 8px;
+    left: 8px;
+    justify-content: flex-start;
+    max-width: calc(100vw - 16px);
+  }
+  .has-inspector .celestial-hud {
+    right: 8px;
+  }
+  .stage[data-view='split'] .celestial-hud {
+    display: none;
+  }
+}
+
 .map-pane,
 .scene-pane {
   position: relative;

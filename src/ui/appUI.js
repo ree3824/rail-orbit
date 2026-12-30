@@ -80,7 +80,21 @@ export function createAppUI(root, handlers) {
     <div class="app-shell" id="app-shell" data-view="globe">
       <div class="stage" id="stage" data-view="globe">
         <section class="map-pane" aria-label="Interactive 3D Satellite Globe">
+          <canvas id="starfield-canvas" aria-hidden="true"></canvas>
           <div id="map-container"></div>
+          <div class="celestial-hud" id="celestial-hud" role="toolbar" aria-label="Live Sun, Moon, and Night Shadow Status">
+            <button type="button" class="celestial-chip" id="celestial-sun-btn" title="Fly to live subsolar point (Sun)">
+              <span class="celestial-icon celestial-icon--sun">☀</span>
+              <span class="mono" id="celestial-sun-text">Sun Live…</span>
+            </button>
+            <button type="button" class="celestial-chip" id="celestial-moon-btn" title="Fly to live sublunar point (Moon)">
+              <span class="celestial-icon celestial-icon--moon">☾</span>
+              <span class="mono" id="celestial-moon-text">Moon Live…</span>
+            </button>
+            <button type="button" class="celestial-chip is-on" id="celestial-night-btn" title="Toggle live Day / Night shadow">
+              <span class="mini-toggle__dot"></span><span>Day/Night</span>
+            </button>
+          </div>
         </section>
 
         <section class="scene-pane" aria-label="Interactive 3D Train and Surroundings Viewer">
@@ -973,6 +987,16 @@ export function createAppUI(root, handlers) {
     });
   });
 
+  let nightOverlayOn = true;
+  const celestialNightBtn = $('celestial-night-btn');
+  $('celestial-sun-btn')?.addEventListener('click', () => handlers.onFlyToCelestial?.('sun'));
+  $('celestial-moon-btn')?.addEventListener('click', () => handlers.onFlyToCelestial?.('moon'));
+  celestialNightBtn?.addEventListener('click', () => {
+    nightOverlayOn = !nightOverlayOn;
+    celestialNightBtn.classList.toggle('is-on', nightOverlayOn);
+    handlers.onToggleNightOverlay?.(nightOverlayOn);
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') modal.classList.add('is-hidden');
   });
@@ -984,7 +1008,22 @@ export function createAppUI(root, handlers) {
       return {
         mapContainer: $('map-container'),
         sceneContainer: $('scene-container'),
+        starfieldCanvas: $('starfield-canvas'),
       };
+    },
+    updateCelestialStatus(cel) {
+      const sunEl = $('celestial-sun-text');
+      const moonEl = $('celestial-moon-text');
+      if (sunEl && cel?.sun) {
+        const latS = `${Math.abs(cel.sun.lat).toFixed(1)}°${cel.sun.lat >= 0 ? 'N' : 'S'}`;
+        const lonS = `${Math.abs(cel.sun.lon).toFixed(0)}°${cel.sun.lon >= 0 ? 'E' : 'W'}`;
+        const utc = new Date(cel.timestamp || Date.now());
+        const hhmm = `${String(utc.getUTCHours()).padStart(2, '0')}:${String(utc.getUTCMinutes()).padStart(2, '0')} UTC`;
+        sunEl.textContent = `Sun ${latS} ${lonS} · ${hhmm}`;
+      }
+      if (moonEl && cel?.moon) {
+        moonEl.textContent = `${cel.moon.phaseName} ${cel.moon.illuminationPct}%`;
+      }
     },
     setViewMode(mode) {
       state.viewMode = mode;
